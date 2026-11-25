@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bibi – suivi allaitement</title>
+<meta name="description" content="Suivi des tétées, couches, sommeil et médicaments de maman, avec rappels intelligents selon l'âge de bébé.">
+<meta name="theme-color" content="#fff6f3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bibi">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div>
+      <h1 id="title">Bibi</h1>
+      <p id="subtitle"></p>
+    </div>
+    <button id="themeBtn" class="icon-btn" data-act="toggleNight" aria-label="Mode nuit">🌙</button>
+  </header>
+  <main id="view"></main>
+  <nav id="tabs" aria-label="Navigation">
+    <button data-act="tab" data-tab="home"><span>🏠</span>Accueil</button>
+    <button data-act="tab" data-tab="journal"><span>📖</span>Journal</button>
+    <button data-act="tab" data-tab="stats"><span>📊</span>Stats</button>
+    <button data-act="tab" data-tab="mom"><span>💊</span>Maman</button>
+    <button data-act="tab" data-tab="more"><span>⚙️</span>Réglages</button>
+  </nav>
+</div>
+<div id="sheetWrap" hidden>
+  <div id="backdrop" data-act="closeSheet"></div>
+  <section id="sheet" role="dialog" aria-modal="true"></section>
+</div>
+<div id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
