@@ -305,7 +305,8 @@ function viewHome() {
       Sein ${SIDE[s]}<small id="t${s}">${a ? '' : 'Démarrer'}</small></button>`;
   const feedCard = `<div class="card next">${head}
       <div class="sides">${sideBtn('L')}${sideBtn('R')}</div>
-      ${a ? `<div class="actions"><button class="btn ghost" data-act="feedCancel">Annuler</button><button class="btn primary" data-act="feedStop">Terminer la tétée</button></div>` : ''}
+      ${a ? `<div class="actions"><button class="btn ghost" data-act="feedCancel">Annuler</button><button class="btn primary" data-act="feedStop">Terminer la tétée</button></div>`
+        : `<button class="btn sm ghost block" style="margin-top:12px" data-act="add" data-type="feed">＋ Ajouter une tétée oubliée</button>`}
     </div>`;
 
   const t0 = dayStart(), today = since(S.events, t0);
@@ -331,7 +332,7 @@ function viewHome() {
       <button class="tile" data-act="add" data-type="bottle"><span>🍼</span>Biberon</button>
       <button class="tile" data-act="add" data-type="pump"><span>🥛</span>Tire-lait</button>
       <button class="tile" data-act="tab" data-tab="mom"><span>💊</span>Médocs</button>
-      <button class="tile" data-act="add" data-type="feed"><span>⏱️</span>Tétée oubliée</button>
+      <button class="tile" data-act="addPick"><span>➕</span>Oubli</button>
       <button class="tile" data-act="add" data-type="measure"><span>⚖️</span>Poids</button>
       <button class="tile" data-act="add" data-type="temp"><span>🌡️</span>Temp.</button>
       <button class="tile" data-act="add" data-type="note"><span>📝</span>Note</button>
@@ -354,7 +355,8 @@ function viewJournal() {
   const match = e => filter === 'all' || (filter === 'feed' ? e.type === 'feed' || e.type === 'bottle'
     : filter === 'other' ? !['feed', 'bottle', 'diaper', 'sleep', 'med'].includes(e.type) : e.type === filter);
   const list = S.events.filter(match).sort((a, b) => b.start - a.start).slice(0, 300);
-  let html = `<div class="chips">${chips.map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>`;
+  let html = `<div class="chips">${chips.map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
+    <button class="btn block primary" data-act="addPick">＋ Ajouter un oubli (tétée, couche…)</button>`;
   if (!list.length) return html + `<div class="card center muted">Rien pour l'instant.<br>Les événements enregistrés apparaîtront ici.</div>`;
   let cur = null;
   for (const e of list) {
@@ -544,6 +546,8 @@ function eventForm(type, e) {
   openSheet(`<h2>${TYPES[type].ico} ${isNew && type === 'feed' ? 'Ajouter une tétée passée' : TYPES[type].name}</h2>
     <form data-form="event" data-type="${type}" data-id="${e.id || ''}">
       <label for="f_start">${startLabel}</label><input name="start" id="f_start" type="datetime-local" value="${toInput(type === 'sleep' && isNew ? now() - H : e.start)}" required>
+      ${isNew && type !== 'sleep' ? `<div class="chips" style="padding-top:8px">${[[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h'], [180, '3 h'], [240, '4 h']]
+        .map(([m, l]) => `<button type="button" class="chip" data-act="ago" data-min="${m}">Il y a ${l}</button>`).join('')}</div>` : ''}
       ${eventFields(type, e)}
       <label for="f_note">Note${type === 'note' ? '' : ' (facultatif)'}</label><textarea name="note" id="f_note" rows="2" ${type === 'note' ? 'required' : ''}>${esc(e.note)}</textarea>
       <div class="actions">${isNew ? '<button type="button" class="btn ghost" data-act="closeSheet">Annuler</button>' : `<button type="button" class="btn danger" data-act="del" data-id="${e.id}">Supprimer</button>`}
@@ -620,6 +624,12 @@ const A = {
   },
   water() { addEvent({ type: 'water', start: now() }, "Verre d'eau noté 💧"); },
   add(d) { eventForm(d.type); },
+  addPick() {
+    openSheet(`<h2>Qu'avez-vous oublié de noter ?</h2><div class="choice">${['feed', 'diaper', 'sleep', 'bottle', 'pump', 'med', 'measure', 'temp', 'note']
+      .map(t => `<button class="tile" data-act="add" data-type="${t}"><span>${TYPES[t].ico}</span>${TYPES[t].name}</button>`).join('')}</div>
+      <div class="actions"><button class="btn ghost" data-act="closeSheet">Fermer</button></div>`);
+  },
+  ago(d) { const i = $('#f_start'); if (i) i.value = toInput(now() - d.min * MIN); },
   edit(d) { const e = S.events.find(x => x.id === d.id); if (e) eventForm(e.type, e); },
   del(d) {
     const e = S.events.find(x => x.id === d.id);
