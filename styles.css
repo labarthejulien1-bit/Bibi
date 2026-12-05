@@ -129,3 +129,9 @@ dialog form > label { margin-top: 14px; }
 .chip { padding: 7px 11px; border-radius: 18px; border: 1.5px solid var(--line); font-size: .82rem; font-weight: 600; }
 .chip.on { background: var(--soft); border-color: var(--primary); color: var(--primary); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+
+/* Rappel jour / nuit */
+.remind .txt { color: var(--muted); font-weight: 400; flex: 1; }
+dialog select + label, dialog .range { margin-top: 14px; }
+.range { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+.range select { flex: 1; min-width: 0; }

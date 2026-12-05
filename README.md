@@ -4,7 +4,7 @@ PWA ultra simple de suivi d'allaitement :
 
 - **Page Tétée** : deux boutons, sein gauche / sein droit. Un appui note la tétée à l'heure actuelle (annulable quelques secondes). En dessous, le sein à proposer la prochaine fois.
 - **Tétée oubliée** : bouton « Ajouter une tétée oubliée » pour choisir le sein et l'heure (raccourcis « il y a 15 min … 3 h »).
-- **Rappel** : notification si aucune tétée depuis 5 h (délai réglable, ou désactivé), via le bouton « Modifier » sous les boutons.
+- **Rappel** : notification si aucune tétée depuis un délai réglable, différent le jour (5 h par défaut) et la nuit (6 h par défaut, nuit de 22 h à 9 h, plage réglable), via « Modifier ».
 - **Page Semaine** : nombre de tétées par jour sur 7 jours, puis la répartition par sein.
 
 Fichiers statiques sans dépendance (`index.html`, `app.js`, `styles.css`, `sw.js`). Données stockées sur l'appareil (localStorage), fonctionne hors ligne.

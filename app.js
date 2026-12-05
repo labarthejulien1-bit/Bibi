@@ -15,8 +15,14 @@ function load() {
   return { events: [] };
 }
 let S = load();
-S.settings = { remindH: 5, ...(S.settings || {}) };   // délai du rappel, en heures (0 = désactivé)
-S.notified = S.notified || {};
+// Rappel : délai sans tétée en journée et la nuit (heures, 0 = désactivé), plage de nuit (heures pleines)
+function norm() {
+  const st = S.settings || {};
+  S.settings = { dayH: st.remindH ?? 5, nightH: 6, nightFrom: 22, nightTo: 9, ...st };
+  delete S.settings.remindH;
+  S.notified = S.notified || {};
+}
+norm();
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 let tab = 'home';
 
@@ -28,6 +34,20 @@ function fmtAgo(ms) {
   if (m < 60) return 'il y a ' + m + ' min';
   return 'il y a ' + Math.floor(m / 60) + ' h ' + p2(m % 60);
 }
+const isNight = ts => {
+  const h = new Date(ts).getHours(), { nightFrom: a, nightTo: b } = S.settings;
+  return a > b ? (h >= a || h < b) : (h >= a && h < b);
+};
+const limitAt = ts => (isNight(ts) ? S.settings.nightH : S.settings.dayH);   // délai en vigueur à cet instant
+// Premier instant où le temps écoulé depuis la tétée dépasse le délai de la période (jour/nuit) en cours.
+function dueAt(last) {
+  if (!last) return null;
+  for (let t = last.start + 15 * MIN; t <= last.start + 2 * DAY; t += MIN) {
+    const h = limitAt(t);
+    if (h && t - last.start >= h * HOUR) return t;
+  }
+  return null;
+}
 const fmtH = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + p2(m % 60) : ''); };
 const dayStart = (ts = now()) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
@@ -38,8 +58,9 @@ const nextSide = () => { const l = lastFeed(); return l ? (l.first === 'L' ? 'R'
 
 /* ---------- Page 1 : les deux boutons ---------- */
 function viewHome() {
-  const last = lastFeed(), next = nextSide(), rh = S.settings.remindH;
-  const late = last && rh && now() - last.start >= rh * HOUR;
+  const last = lastFeed(), next = nextSide(), st = S.settings, due = dueAt(last);
+  const late = due && now() >= due;
+  const off = !st.dayH && !st.nightH;
   const btn = s => `<button class="side ${next === s ? 'reco' : ''}" data-act="feed" data-side="${s}">
       <span class="lbl">Sein</span>${SIDE[s]}</button>`;
   return `<div class="home">
@@ -48,11 +69,12 @@ function viewHome() {
       ${next
         ? `<p class="next">Prochaine tétée : <b>sein ${SIDE[next]}</b></p>
            <p class="muted">Dernière tétée sein ${SIDE[last.first]} à ${fmtTime(last.start)} · <span id="ago">${fmtAgo(now() - last.start)}</span></p>
-           ${late ? `<p class="late">⏰ Plus de ${fmtH(rh)} sans tétée</p>` : ''}`
+           ${late ? `<p class="late">⏰ Plus de ${fmtH(Math.floor((now() - last.start) / MIN) / 60)} sans tétée</p>` : ''}`
         : `<p class="muted">Touchez le sein utilisé pour noter la tétée.</p>`}
     </div>
     <button class="forgot" data-act="forgot">＋ Ajouter une tétée oubliée</button>
-    <button class="remind" data-act="settings">⏰ ${rh ? `Rappel après ${fmtH(rh)} sans tétée${last ? ` · vers ${fmtTime(last.start + rh * HOUR)}` : ''}` : 'Rappel désactivé'}<span>Modifier</span></button>
+    <button class="remind" data-act="settings"><span class="txt">⏰ ${off ? 'Rappel désactivé'
+      : `Rappel ☀️ ${st.dayH ? fmtH(st.dayH) : 'non'} · 🌙 ${st.nightH ? fmtH(st.nightH) : 'non'}${due && !late ? `<br>Prochain vers ${fmtTime(due)}` : ''}`}</span><span>Modifier</span></button>
   </div>`;
 }
 
@@ -116,17 +138,15 @@ function toast(html) {
 let remindTimer;
 function scheduleReminder() {
   clearTimeout(remindTimer);
-  const last = lastFeed(), rh = S.settings.remindH;
-  if (!last || !rh) return;
-  const at = last.start + rh * HOUR;
-  if (S.notified.feed === last.id) return;
+  const last = lastFeed(), at = dueAt(last);
+  if (!at || S.notified.feed === last.id) return;
   if (now() >= at) return fireReminder(last);
   remindTimer = setTimeout(() => fireReminder(last), Math.min(at - now(), 2 ** 31 - 1));
 }
 async function fireReminder(last) {
   S.notified.feed = last.id; save();
   if (tab === 'home') render();
-  const title = 'Pas de tétée depuis ' + fmtH(S.settings.remindH);
+  const title = 'Pas de tétée depuis ' + fmtH(Math.floor((now() - last.start) / MIN) / 60);
   const body = `Dernière tétée à ${fmtTime(last.start)}. Proposez le sein ${SIDE[last.first === 'L' ? 'R' : 'L']}.`;
   if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -143,14 +163,19 @@ function notifState() {
   return { txt: 'Autorisez les notifications pour être prévenu(e).', btn: true };
 }
 function openSettings() {
-  const rh = S.settings.remindH, ns = notifState();
-  const opts = [0, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 9, 10, 12]
-    .map(h => `<option value="${h}" ${h === rh ? 'selected' : ''}>${h ? 'Après ' + fmtH(h) + ' sans tétée' : 'Désactivé'}</option>`).join('');
+  const st = S.settings, ns = notifState();
+  const opts = cur => [0, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 8, 9, 10, 12]
+    .map(h => `<option value="${h}" ${h === cur ? 'selected' : ''}>${h ? 'Après ' + fmtH(h) + ' sans tétée' : 'Pas de rappel'}</option>`).join('');
+  const hours = cur => [...Array(24)].map((_, h) => `<option value="${h}" ${h === cur ? 'selected' : ''}>${p2(h)}h00</option>`).join('');
   const d = $('#settings');
   d.innerHTML = `<form method="dialog">
     <h2>⏰ Rappel de tétée</h2>
-    <label for="rh">Me prévenir</label>
-    <select id="rh" name="rh">${opts}</select>
+    <label for="rDay">☀️ En journée</label>
+    <select id="rDay">${opts(st.dayH)}</select>
+    <label for="rNight">🌙 La nuit</label>
+    <select id="rNight">${opts(st.nightH)}</select>
+    <div class="range"><span>Nuit de</span><select id="nFrom" aria-label="Début de la nuit">${hours(st.nightFrom)}</select>
+      <span>à</span><select id="nTo" aria-label="Fin de la nuit">${hours(st.nightTo)}</select></div>
     <p class="muted small">${ns.txt}</p>
     ${ns.btn ? '<button type="button" class="btn" data-act="askNotif">Autoriser les notifications</button>' : ''}
     <p class="muted small">Le rappel est fiable quand l'app est ouverte ou utilisée récemment. Si le téléphone la ferme en arrière-plan, l'alerte s'affiche à la réouverture.</p>
@@ -203,7 +228,7 @@ const A = {
   async askNotif() { await Notification.requestPermission(); openSettings(); },
   tab(d) { tab = d.tab; render(); scrollTo(0, 0); },
   feed(d) {
-    if (S.settings.remindH && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if ((S.settings.dayH || S.settings.nightH) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     if (navigator.vibrate) navigator.vibrate(40);
     addFeed(d.side, now(), `Tétée sein ${SIDE[d.side]} notée à ${fmtTime(now())}`);
   },
@@ -220,7 +245,7 @@ document.addEventListener('click', ev => {
 $('#settings').addEventListener('close', () => {
   const d = $('#settings');
   if (d.returnValue === 'ok') {
-    S.settings.remindH = +$('#rh').value;
+    Object.assign(S.settings, { dayH: +$('#rDay').value, nightH: +$('#rNight').value, nightFrom: +$('#nFrom').value, nightTo: +$('#nTo').value });
     S.notified.feed = null; save(); render();
   }
 });
@@ -235,7 +260,7 @@ $('#forgotDlg').addEventListener('close', () => {
 });
 $('#forgotDlg').addEventListener('click', e => { if (e.target.id === 'forgotDlg') e.target.close(); });
 $('#settings').addEventListener('click', e => { if (e.target.id === 'settings') e.target.close(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); S.settings = { remindH: 5, ...(S.settings || {}) }; S.notified = S.notified || {}; render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); norm(); render(); } });
 setInterval(() => {
   const last = lastFeed(), el = $('#ago');
   if (el && last) el.textContent = fmtAgo(now() - last.start);
