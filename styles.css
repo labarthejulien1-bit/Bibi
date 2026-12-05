@@ -83,3 +83,25 @@ h1 { font-size: 1.4rem; margin: 0 4px 12px; }
 #toast button { color: inherit; font-weight: 700; text-decoration: underline; padding: 6px 0; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Rappel */
+.advice .late { color: #d9822b; font-weight: 700; margin-top: 8px; }
+.remind {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 14px;
+  font-size: .9rem; color: var(--muted); text-align: left;
+}
+.remind span { color: var(--primary); font-weight: 700; flex: none; }
+dialog {
+  border: 0; border-radius: 24px; padding: 20px; width: min(92vw, 420px);
+  background: var(--card); color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 0, .3);
+}
+dialog::backdrop { background: rgba(20, 10, 15, .45); }
+dialog h2 { margin: 0 0 14px; font-size: 1.2rem; }
+dialog label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+dialog select {
+  width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; min-height: 48px;
+}
+.btn { display: flex; width: 100%; justify-content: center; padding: 13px; margin-top: 10px; border-radius: 14px; font-weight: 700; background: var(--soft); min-height: 48px; }
+.btn.primary { background: var(--primary); color: var(--primary-ink); }

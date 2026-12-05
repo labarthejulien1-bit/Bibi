@@ -2,7 +2,7 @@
 /* Bibi – un appui = une tétée notée. Données stockées sur l'appareil (localStorage). */
 
 const KEY = 'bibi.v1';           // même clé qu'avant : l'historique existant est conservé
-const MIN = 60000, DAY = 86400000;
+const MIN = 60000, HOUR = 3600000, DAY = 86400000;
 const $ = s => document.querySelector(s);
 const now = () => Date.now();
 const SIDE = { L: 'gauche', R: 'droit' };
@@ -15,6 +15,8 @@ function load() {
   return { events: [] };
 }
 let S = load();
+S.settings = { remindH: 5, ...(S.settings || {}) };   // délai du rappel, en heures (0 = désactivé)
+S.notified = S.notified || {};
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 let tab = 'home';
 
@@ -26,6 +28,7 @@ function fmtAgo(ms) {
   if (m < 60) return 'il y a ' + m + ' min';
   return 'il y a ' + Math.floor(m / 60) + ' h ' + p2(m % 60);
 }
+const fmtH = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + p2(m % 60) : ''); };
 const dayStart = (ts = now()) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 // Tétées au sein (anciennes données comprises : le sein est dans « first »)
@@ -35,7 +38,8 @@ const nextSide = () => { const l = lastFeed(); return l ? (l.first === 'L' ? 'R'
 
 /* ---------- Page 1 : les deux boutons ---------- */
 function viewHome() {
-  const last = lastFeed(), next = nextSide();
+  const last = lastFeed(), next = nextSide(), rh = S.settings.remindH;
+  const late = last && rh && now() - last.start >= rh * HOUR;
   const btn = s => `<button class="side ${next === s ? 'reco' : ''}" data-act="feed" data-side="${s}">
       <span class="lbl">Sein</span>${SIDE[s]}</button>`;
   return `<div class="home">
@@ -43,9 +47,11 @@ function viewHome() {
     <div class="advice">
       ${next
         ? `<p class="next">Prochaine tétée : <b>sein ${SIDE[next]}</b></p>
-           <p class="muted">Dernière tétée sein ${SIDE[last.first]} à ${fmtTime(last.start)} · <span id="ago">${fmtAgo(now() - last.start)}</span></p>`
+           <p class="muted">Dernière tétée sein ${SIDE[last.first]} à ${fmtTime(last.start)} · <span id="ago">${fmtAgo(now() - last.start)}</span></p>
+           ${late ? `<p class="late">⏰ Plus de ${fmtH(rh)} sans tétée</p>` : ''}`
         : `<p class="muted">Touchez le sein utilisé pour noter la tétée.</p>`}
     </div>
+    <button class="remind" data-act="settings">⏰ ${rh ? `Rappel après ${fmtH(rh)} sans tétée${last ? ` · vers ${fmtTime(last.start + rh * HOUR)}` : ''}` : 'Rappel désactivé'}<span>Modifier</span></button>
   </div>`;
 }
 
@@ -91,6 +97,7 @@ function viewStats() {
 /* ---------- Rendu & actions ---------- */
 function render() {
   $('#view').innerHTML = tab === 'home' ? viewHome() : viewStats();
+  scheduleReminder();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
 
@@ -102,12 +109,65 @@ function toast(html) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
 
+/* ---------- Rappel ---------- */
+// Sans serveur, le navigateur ne peut réveiller l'app : le rappel part tant que l'app
+// tourne (ouverte ou en arrière-plan récent) et s'affiche au plus tard à la réouverture.
+let remindTimer;
+function scheduleReminder() {
+  clearTimeout(remindTimer);
+  const last = lastFeed(), rh = S.settings.remindH;
+  if (!last || !rh) return;
+  const at = last.start + rh * HOUR;
+  if (S.notified.feed === last.id) return;
+  if (now() >= at) return fireReminder(last);
+  remindTimer = setTimeout(() => fireReminder(last), Math.min(at - now(), 2 ** 31 - 1));
+}
+async function fireReminder(last) {
+  S.notified.feed = last.id; save();
+  if (tab === 'home') render();
+  const title = 'Pas de tétée depuis ' + fmtH(S.settings.remindH);
+  const body = `Dernière tétée à ${fmtTime(last.start)}. Proposez le sein ${SIDE[last.first === 'L' ? 'R' : 'L']}.`;
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opt = { body, tag: 'bibi-feed', renotify: true, requireInteraction: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', vibrate: [300, 150, 300] };
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.showNotification(title, opt); else new Notification(title, opt);
+  } catch (e) { /* notifications indisponibles */ }
+}
+function notifState() {
+  if (!('Notification' in window)) return { txt: 'Ce navigateur ne gère pas les notifications. L\'alerte s\'affichera dans l\'app.', btn: false };
+  if (Notification.permission === 'granted') return { txt: 'Notifications autorisées ✅', btn: false };
+  if (Notification.permission === 'denied') return { txt: 'Notifications bloquées ❌ : autorisez-les dans les réglages du téléphone (Chrome → Paramètres des sites → Notifications).', btn: false };
+  return { txt: 'Autorisez les notifications pour être prévenu(e).', btn: true };
+}
+function openSettings() {
+  const rh = S.settings.remindH, ns = notifState();
+  const opts = [0, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 9, 10, 12]
+    .map(h => `<option value="${h}" ${h === rh ? 'selected' : ''}>${h ? 'Après ' + fmtH(h) + ' sans tétée' : 'Désactivé'}</option>`).join('');
+  const d = $('#settings');
+  d.innerHTML = `<form method="dialog">
+    <h2>⏰ Rappel de tétée</h2>
+    <label for="rh">Me prévenir</label>
+    <select id="rh" name="rh">${opts}</select>
+    <p class="muted small">${ns.txt}</p>
+    ${ns.btn ? '<button type="button" class="btn" data-act="askNotif">Autoriser les notifications</button>' : ''}
+    <p class="muted small">Le rappel est fiable quand l'app est ouverte ou utilisée récemment. Si le téléphone la ferme en arrière-plan, l'alerte s'affiche à la réouverture.</p>
+    <button class="btn primary" value="ok">Enregistrer</button>
+  </form>`;
+  d.returnValue = '';
+  if (!d.open) d.showModal();
+}
+
 let lastId = null;
 const A = {
+  settings: openSettings,
+  async askNotif() { await Notification.requestPermission(); openSettings(); },
   tab(d) { tab = d.tab; render(); scrollTo(0, 0); },
   feed(d) {
     const ev = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'feed', start: now(), first: d.side };
     S.events.push(ev); save(); lastId = ev.id;
+    if (S.settings.remindH && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     if (navigator.vibrate) navigator.vibrate(40);
     render();
     toast(`<span>Tétée sein ${SIDE[d.side]} notée à ${fmtTime(ev.start)}</span><button data-act="undo">Annuler</button>`);
@@ -122,10 +182,19 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-act]');
   if (el) A[el.dataset.act]?.(el.dataset);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); render(); } });
+$('#settings').addEventListener('close', () => {
+  const d = $('#settings');
+  if (d.returnValue === 'ok') {
+    S.settings.remindH = +$('#rh').value;
+    S.notified.feed = null; save(); render();
+  }
+});
+$('#settings').addEventListener('click', e => { if (e.target.id === 'settings') e.target.close(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); S.settings = { remindH: 5, ...(S.settings || {}) }; S.notified = S.notified || {}; render(); } });
 setInterval(() => {
   const last = lastFeed(), el = $('#ago');
   if (el && last) el.textContent = fmtAgo(now() - last.start);
+  scheduleReminder();
 }, 30000);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
