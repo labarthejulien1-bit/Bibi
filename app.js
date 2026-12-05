@@ -18,7 +18,9 @@ let S = load();
 // Rappel : délai sans tétée en journée et la nuit (heures, 0 = désactivé), plage de nuit (heures pleines)
 function norm() {
   const st = S.settings || {};
-  S.settings = { dayH: st.remindH ?? 5, nightH: 6, nightFrom: 22, nightTo: 9, ...st };
+  S.settings = { dayH: 3, nightH: 5, nightFrom: 22, nightTo: 9, ...st };
+  // v2 : nouveaux délais standard (3 h le jour, 5 h la nuit), appliqués une fois aux réglages existants
+  if (!S.settings.v) Object.assign(S.settings, { dayH: 3, nightH: 5, v: 2 });
   delete S.settings.remindH;
   S.notified = S.notified || {};
 }
