@@ -105,3 +105,27 @@ dialog select {
 }
 .btn { display: flex; width: 100%; justify-content: center; padding: 13px; margin-top: 10px; border-radius: 14px; font-weight: 700; background: var(--soft); min-height: 48px; }
 .btn.primary { background: var(--primary); color: var(--primary-ink); }
+
+/* Tétée oubliée */
+.forgot {
+  width: 100%; padding: 14px; border-radius: 16px; font-weight: 700; color: var(--primary);
+  border: 2px dashed var(--line); background: transparent; margin-bottom: -16px;
+}
+dialog input[type=datetime-local] {
+  width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; min-height: 48px;
+}
+dialog form > label { margin-top: 14px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg label { margin: 0; }
+.seg input { position: absolute; opacity: 0; }
+.seg span {
+  display: block; text-align: center; padding: 14px; border-radius: 14px; font-weight: 700; color: var(--ink);
+  border: 2px solid var(--line); font-size: 1rem;
+}
+.seg input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.seg input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip { padding: 7px 11px; border-radius: 18px; border: 1.5px solid var(--line); font-size: .82rem; font-weight: 600; }
+.chip.on { background: var(--soft); border-color: var(--primary); color: var(--primary); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }

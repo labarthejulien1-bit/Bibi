@@ -51,6 +51,7 @@ function viewHome() {
            ${late ? `<p class="late">⏰ Plus de ${fmtH(rh)} sans tétée</p>` : ''}`
         : `<p class="muted">Touchez le sein utilisé pour noter la tétée.</p>`}
     </div>
+    <button class="forgot" data-act="forgot">＋ Ajouter une tétée oubliée</button>
     <button class="remind" data-act="settings">⏰ ${rh ? `Rappel après ${fmtH(rh)} sans tétée${last ? ` · vers ${fmtTime(last.start + rh * HOUR)}` : ''}` : 'Rappel désactivé'}<span>Modifier</span></button>
   </div>`;
 }
@@ -159,18 +160,52 @@ function openSettings() {
   if (!d.open) d.showModal();
 }
 
+/* ---------- Tétée oubliée ---------- */
+const toInput = ts => { const d = new Date(ts); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+function openForgot() {
+  const side = nextSide() || 'L';
+  const d = $('#forgotDlg');
+  d.innerHTML = `<form method="dialog">
+    <h2>＋ Tétée oubliée</h2>
+    <label>Sein</label>
+    <div class="seg">
+      <label><input type="radio" name="side" value="L" ${side === 'L' ? 'checked' : ''}><span>Gauche</span></label>
+      <label><input type="radio" name="side" value="R" ${side === 'R' ? 'checked' : ''}><span>Droit</span></label>
+    </div>
+    <label for="fAt">Heure</label>
+    <div class="chips">${[[15, '15 min'], [30, '30 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h']]
+      .map(([m, l]) => `<button type="button" class="chip" data-act="ago" data-min="${m}">il y a ${l}</button>`).join('')}</div>
+    <input type="datetime-local" id="fAt" value="${toInput(now() - 30 * MIN)}" max="${toInput(now())}" required>
+    <div class="row2">
+      <button type="button" class="btn" data-act="closeForgot">Annuler</button>
+      <button class="btn primary" value="ok">Ajouter</button>
+    </div>
+  </form>`;
+  d.returnValue = '';
+  d.showModal();
+}
+function addFeed(side, start, msg) {
+  const ev = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'feed', start, first: side };
+  S.events.push(ev); save(); lastId = ev.id;
+  render();
+  toast(`<span>${msg}</span><button data-act="undo">Annuler</button>`);
+}
+
 let lastId = null;
 const A = {
+  forgot: openForgot,
+  closeForgot() { $('#forgotDlg').close(); },
+  ago(d) {
+    $('#fAt').value = toInput(now() - d.min * MIN);
+    document.querySelectorAll('#forgotDlg .chip').forEach(c => c.classList.toggle('on', c.dataset.min === d.min));
+  },
   settings: openSettings,
   async askNotif() { await Notification.requestPermission(); openSettings(); },
   tab(d) { tab = d.tab; render(); scrollTo(0, 0); },
   feed(d) {
-    const ev = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'feed', start: now(), first: d.side };
-    S.events.push(ev); save(); lastId = ev.id;
     if (S.settings.remindH && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     if (navigator.vibrate) navigator.vibrate(40);
-    render();
-    toast(`<span>Tétée sein ${SIDE[d.side]} notée à ${fmtTime(ev.start)}</span><button data-act="undo">Annuler</button>`);
+    addFeed(d.side, now(), `Tétée sein ${SIDE[d.side]} notée à ${fmtTime(now())}`);
   },
   undo() {
     S.events = S.events.filter(e => e.id !== lastId); save(); lastId = null;
@@ -189,6 +224,16 @@ $('#settings').addEventListener('close', () => {
     S.notified.feed = null; save(); render();
   }
 });
+$('#forgotDlg').addEventListener('close', () => {
+  const d = $('#forgotDlg');
+  if (d.returnValue !== 'ok') return;
+  const start = Math.min(now(), new Date($('#fAt').value).getTime());
+  const side = d.querySelector('input[name=side]:checked').value;
+  if (!start) return;
+  const day = dayStart(start) === dayStart() ? '' : new Date(start).toLocaleDateString('fr-FR', { weekday: 'long' }) + ' ';
+  addFeed(side, start, `Tétée sein ${SIDE[side]} ajoutée (${day}${fmtTime(start)})`);
+});
+$('#forgotDlg').addEventListener('click', e => { if (e.target.id === 'forgotDlg') e.target.close(); });
 $('#settings').addEventListener('click', e => { if (e.target.id === 'settings') e.target.close(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); S.settings = { remindH: 5, ...(S.settings || {}) }; S.notified = S.notified || {}; render(); } });
 setInterval(() => {
