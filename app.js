@@ -130,9 +130,51 @@ function viewStats() {
     </section>`;
 }
 
+/* ---------- Page 3 : l'historique ---------- */
+let histDays = 7;
+function viewHistory() {
+  const meals = [...feeds(), ...bottles()].sort((a, b) => b.start - a.start);
+  if (!meals.length) return `<h1>Historique</h1><section class="card muted">Rien de noté pour l'instant.</section>`;
+  const oldest = dayStart(meals[meals.length - 1].start);
+  const label = d => {
+    const diff = Math.round((dayStart() - d) / DAY);
+    const txt = new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return diff === 0 ? "Aujourd'hui" : diff === 1 ? 'Hier' : txt.charAt(0).toUpperCase() + txt.slice(1);
+  };
+  let html = '<h1>Historique</h1>';
+  for (let i = 0; i < histDays; i++) {
+    const d = dayStart(dayStart() - i * DAY + 12 * 3600e3);   // minuit juste, même au changement d'heure
+    if (d < oldest) break;
+    // dayStart sur chaque jour pour rester juste aux changements d'heure
+    const end = dayStart(d + DAY + 3 * 3600e3);
+    const list = meals.filter(e => e.start >= d && e.start < end);
+    const nL = list.filter(e => e.first === 'L').length, nR = list.filter(e => e.first === 'R').length, nB = list.filter(e => e.type === 'bottle').length;
+    const sum = [nL + nR ? `${nL + nR} tétée${nL + nR > 1 ? 's' : ''} (G ${nL} · D ${nR})` : '', nB ? `${nB} biberon${nB > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'Rien de noté';
+    // Frise 0h → 24h
+    const dots = list.map(e => `<i class="${e.type === 'bottle' ? 'bottle' : e.first === 'L' ? 'left' : 'right'}" style="left:${((e.start - d) / (end - d) * 100).toFixed(2)}%"></i>`).join('');
+    const rows = list.map(e => {
+      const prev = meals[meals.indexOf(e) + 1];
+      const gap = prev ? e.start - prev.start : 0;
+      const what = e.type === 'bottle'
+        ? `<span class="tag bottle">🍼 Biberon${e.ml ? ' ' + e.ml + ' ml' : ''}</span>`
+        : `<span class="tag ${e.first === 'L' ? 'left' : 'right'}">Sein ${SIDE[e.first]}</span>`;
+      return `<li><b>${fmtTime(e.start)}</b>${what}<small>${gap ? '+' + (gap < 3600e3 ? Math.round(gap / MIN) + ' min' : fmtH(Math.round(gap / MIN) / 60)) : ''}</small>
+        <button class="del" data-act="del" data-id="${e.id}" aria-label="Supprimer">✕</button></li>`;
+    }).join('');
+    html += `<section class="card day">
+      <h2>${label(d)}</h2><p class="muted small">${sum}</p>
+      <div class="frise">${dots}<span style="left:25%"></span><span style="left:50%"></span><span style="left:75%"></span></div>
+      <div class="frise-l"><small>0h</small><small>6h</small><small>12h</small><small>18h</small><small>24h</small></div>
+      ${rows ? `<ul class="hist">${rows}</ul>` : ''}
+    </section>`;
+  }
+  if (dayStart() - histDays * DAY >= oldest) html += `<button class="btn" data-act="more">Voir les jours précédents</button>`;
+  return html;
+}
+
 /* ---------- Rendu & actions ---------- */
 function render() {
-  $('#view').innerHTML = tab === 'home' ? viewHome() : viewStats();
+  $('#view').innerHTML = tab === 'home' ? viewHome() : tab === 'stats' ? viewStats() : viewHistory();
   scheduleReminder();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
@@ -253,6 +295,16 @@ const A = {
     if ((S.settings.dayH || S.settings.nightH) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     if (navigator.vibrate) navigator.vibrate(40);
     addFeed(d.side, now(), `Tétée sein ${SIDE[d.side]} notée à ${fmtTime(now())}`);
+  },
+  more() { histDays += 7; render(); },
+  del(d) {
+    const e = S.events.find(x => x.id === d.id);
+    if (!e) return;
+    const what = e.type === 'bottle' ? 'le biberon' : 'la tétée sein ' + SIDE[e.first];
+    if (!confirm(`Supprimer ${what} de ${fmtTime(e.start)} ?`)) return;
+    S.events = S.events.filter(x => x.id !== d.id); save(); lastId = null; render();
+    toast(`<span>Supprimé</span><button data-act="restore">Annuler</button>`);
+    A.restore = () => { S.events.push(e); save(); $('#toast').hidden = true; render(); };
   },
   undo() {
     S.events = S.events.filter(e => e.id !== lastId); save(); lastId = null;
