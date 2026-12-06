@@ -56,23 +56,29 @@ const dayStart = (ts = now()) => { const d = new Date(ts); d.setHours(0, 0, 0, 0
 // Tétées au sein (anciennes données comprises : le sein est dans « first »)
 const feeds = () => S.events.filter(e => e.type === 'feed' && (e.first === 'L' || e.first === 'R')).sort((a, b) => a.start - b.start);
 const lastFeed = () => feeds().pop();
+// Biberons, et repas (tétée ou biberon) : c'est le dernier repas qui compte pour le rappel
+const bottles = () => S.events.filter(e => e.type === 'bottle').sort((a, b) => a.start - b.start);
+const lastMeal = () => [...feeds(), ...bottles()].sort((a, b) => a.start - b.start).pop();
 const nextSide = () => { const l = lastFeed(); return l ? (l.first === 'L' ? 'R' : 'L') : null; };
 
 /* ---------- Page 1 : les deux boutons ---------- */
 function viewHome() {
-  const last = lastFeed(), next = nextSide(), st = S.settings, due = dueAt(last);
+  const last = lastFeed(), meal = lastMeal(), next = nextSide(), st = S.settings, due = dueAt(meal);
   const late = due && now() >= due;
   const off = !st.dayH && !st.nightH;
   const btn = s => `<button class="side ${next === s ? 'reco' : ''}" data-act="feed" data-side="${s}">
       <span class="lbl">Sein</span>${SIDE[s]}</button>`;
+  const bottleLast = meal && meal.type === 'bottle';
   return `<div class="home">
+    <button class="bibi" data-act="bottle">🍼 Bibi</button>
     <div class="sides">${btn('L')}${btn('R')}</div>
     <div class="advice">
-      ${next
-        ? `<p class="next">Prochaine tétée : <b>sein ${SIDE[next]}</b></p>
-           <p class="muted">Dernière tétée sein ${SIDE[last.first]} à ${fmtTime(last.start)} · <span id="ago">${fmtAgo(now() - last.start)}</span></p>
-           ${late ? `<p class="late">⏰ Plus de ${fmtH(Math.floor((now() - last.start) / MIN) / 60)} sans tétée</p>` : ''}`
+      ${next ? `<p class="next">Prochaine tétée : <b>sein ${SIDE[next]}</b></p>` : ''}
+      ${meal ? `<p class="muted">${bottleLast
+          ? `Dernier biberon${meal.ml ? ' (' + meal.ml + ' ml)' : ''} à ${fmtTime(meal.start)}`
+          : `Dernière tétée sein ${SIDE[last.first]} à ${fmtTime(last.start)}`} · <span id="ago">${fmtAgo(now() - meal.start)}</span></p>`
         : `<p class="muted">Touchez le sein utilisé pour noter la tétée.</p>`}
+      ${late ? `<p class="late">⏰ Plus de ${fmtH(Math.floor((now() - meal.start) / MIN) / 60)} sans tétée ni biberon</p>` : ''}
     </div>
     <button class="forgot" data-act="forgot">＋ Ajouter une tétée oubliée</button>
     <button class="remind" data-act="settings"><span class="txt">⏰ ${off ? 'Rappel désactivé'
@@ -84,19 +90,23 @@ function viewHome() {
 function viewStats() {
   const days = [...Array(7)].map((_, i) => dayStart() - (6 - i) * DAY);
   const label = d => d === dayStart() ? 'Auj.' : new Date(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
-  const f = feeds();
+  const f = feeds(), bt = bottles();
   const rows = days.map(d => {
     const list = f.filter(e => e.start >= d && e.start < d + DAY);
-    return { d, L: list.filter(e => e.first === 'L').length, R: list.filter(e => e.first === 'R').length };
+    const bl = bt.filter(e => e.start >= d && e.start < d + DAY);
+    return { d, L: list.filter(e => e.first === 'L').length, R: list.filter(e => e.first === 'R').length, B: bl.length, ml: bl.reduce((s, e) => s + (e.ml || 0), 0) };
   });
-  const totals = rows.map(r => r.L + r.R);
+  const totals = rows.map(r => r.L + r.R + r.B);
+  const sumB = rows.reduce((s, r) => s + r.B, 0), sumMl = rows.reduce((s, r) => s + r.ml, 0);
   const max = Math.max(1, ...totals);
   const sumL = rows.reduce((s, r) => s + r.L, 0), sumR = rows.reduce((s, r) => s + r.R, 0);
   const week = sumL + sumR;
   const h = (v, m) => Math.round(v / m * 100);
 
   const chart1 = rows.map((r, i) => `<div class="col">
-      <b>${totals[i] || ''}</b><i class="bar" style="height:${h(totals[i], max)}%"></i><small>${label(r.d)}</small></div>`).join('');
+      <b>${totals[i] || ''}</b>
+      ${r.B ? `<i class="bar bottle stack-top" style="height:${h(r.B, max)}%"></i>` : ''}
+      <i class="bar ${r.B ? 'stack-bottom' : ''}" style="height:${h(r.L + r.R, max)}%"></i><small>${label(r.d)}</small></div>`).join('');
 
   const maxSide = Math.max(1, ...rows.map(r => Math.max(r.L, r.R)));
   const chart2 = rows.map(r => `<div class="col">
@@ -107,9 +117,10 @@ function viewStats() {
 
   return `<h1>7 derniers jours</h1>
     <section class="card">
-      <h2>Tétées par jour</h2>
+      <h2>Tétées${sumB ? ' et biberons' : ''} par jour</h2>
+      ${sumB ? `<div class="legend"><span><i class="dot" style="background:var(--primary)"></i>Tétées <b>${week}</b></span><span><i class="dot bottle"></i>Biberons <b>${sumB}</b>${sumMl ? ' · ' + sumMl + ' ml' : ''}</span></div>` : ''}
       <div class="chart">${chart1}</div>
-      <p class="muted small">${week} tétée${week > 1 ? 's' : ''} sur la semaine · ${(week / 7).toFixed(1).replace('.', ',')} par jour en moyenne</p>
+      <p class="muted small">${week} tétée${week > 1 ? 's' : ''}${sumB ? ` et ${sumB} biberon${sumB > 1 ? 's' : ''}` : ''} sur la semaine · ${((week + sumB) / 7).toFixed(1).replace('.', ',')} repas par jour en moyenne</p>
     </section>
     <section class="card">
       <h2>Par sein</h2>
@@ -140,7 +151,7 @@ function toast(html) {
 let remindTimer;
 function scheduleReminder() {
   clearTimeout(remindTimer);
-  const last = lastFeed(), at = dueAt(last);
+  const last = lastMeal(), at = dueAt(last);
   if (!at || S.notified.feed === last.id) return;
   if (now() >= at) return fireReminder(last);
   remindTimer = setTimeout(() => fireReminder(last), Math.min(at - now(), 2 ** 31 - 1));
@@ -149,7 +160,8 @@ async function fireReminder(last) {
   S.notified.feed = last.id; save();
   if (tab === 'home') render();
   const title = 'Pas de tétée depuis ' + fmtH(Math.floor((now() - last.start) / MIN) / 60);
-  const body = `Dernière tétée à ${fmtTime(last.start)}. Proposez le sein ${SIDE[last.first === 'L' ? 'R' : 'L']}.`;
+  const side = nextSide();
+  const body = `${last.type === 'bottle' ? 'Dernier biberon' : 'Dernière tétée'} à ${fmtTime(last.start)}.` + (side ? ` Proposez le sein ${SIDE[side]}.` : '');
   if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opt = { body, tag: 'bibi-feed', renotify: true, requireInteraction: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', vibrate: [300, 150, 300] };
@@ -189,20 +201,27 @@ function openSettings() {
 
 /* ---------- Tétée oubliée ---------- */
 const toInput = ts => { const d = new Date(ts); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
-function openForgot() {
+function openForgot(bottle) {
   const side = nextSide() || 'L';
   const d = $('#forgotDlg');
+  d.dataset.mode = bottle ? 'bottle' : 'feed';
+  const lastMl = (bottles().filter(e => e.ml).pop() || {}).ml || '';
+  const chips = (bottle ? [[0, 'Maintenant']] : []).concat([[15, '15 min'], [30, '30 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h']]
+    .map(([m, l]) => [m, 'il y a ' + l]));
+  const def = bottle ? 0 : 30;
   d.innerHTML = `<form method="dialog">
-    <h2>＋ Tétée oubliée</h2>
+    ${bottle ? `<h2>🍼 Biberon</h2>
+    <label for="fMl">Quantité (facultatif)</label>
+    <div class="ml"><input type="number" id="fMl" inputmode="numeric" min="0" max="500" step="5" placeholder="Ex. 90" value="${lastMl}"><span>ml</span></div>`
+    : `<h2>＋ Tétée oubliée</h2>
     <label>Sein</label>
     <div class="seg">
       <label><input type="radio" name="side" value="L" ${side === 'L' ? 'checked' : ''}><span>Gauche</span></label>
       <label><input type="radio" name="side" value="R" ${side === 'R' ? 'checked' : ''}><span>Droit</span></label>
-    </div>
+    </div>`}
     <label for="fAt">Heure</label>
-    <div class="chips">${[[15, '15 min'], [30, '30 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h']]
-      .map(([m, l]) => `<button type="button" class="chip" data-act="ago" data-min="${m}">il y a ${l}</button>`).join('')}</div>
-    <input type="datetime-local" id="fAt" value="${toInput(now() - 30 * MIN)}" max="${toInput(now())}" required>
+    <div class="chips">${chips.map(([m, l]) => `<button type="button" class="chip ${m === def ? 'on' : ''}" data-act="ago" data-min="${m}">${l}</button>`).join('')}</div>
+    <input type="datetime-local" id="fAt" value="${toInput(now() - def * MIN)}" max="${toInput(now() + MIN)}" required>
     <div class="row2">
       <button type="button" class="btn" data-act="closeForgot">Annuler</button>
       <button class="btn primary" value="ok">Ajouter</button>
@@ -211,8 +230,8 @@ function openForgot() {
   d.returnValue = '';
   d.showModal();
 }
-function addFeed(side, start, msg) {
-  const ev = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'feed', start, first: side };
+function addFeed(side, start, msg, extra) {
+  const ev = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'feed', start, first: side, ...extra };
   S.events.push(ev); save(); lastId = ev.id;
   render();
   toast(`<span>${msg}</span><button data-act="undo">Annuler</button>`);
@@ -220,7 +239,8 @@ function addFeed(side, start, msg) {
 
 let lastId = null;
 const A = {
-  forgot: openForgot,
+  forgot() { openForgot(false); },
+  bottle() { openForgot(true); },
   closeForgot() { $('#forgotDlg').close(); },
   ago(d) {
     $('#fAt').value = toInput(now() - d.min * MIN);
@@ -255,16 +275,21 @@ $('#forgotDlg').addEventListener('close', () => {
   const d = $('#forgotDlg');
   if (d.returnValue !== 'ok') return;
   const start = Math.min(now(), new Date($('#fAt').value).getTime());
-  const side = d.querySelector('input[name=side]:checked').value;
   if (!start) return;
   const day = dayStart(start) === dayStart() ? '' : new Date(start).toLocaleDateString('fr-FR', { weekday: 'long' }) + ' ';
+  if (d.dataset.mode === 'bottle') {
+    const ml = Math.round(+$('#fMl').value) || undefined;
+    addFeed(undefined, start, `Biberon${ml ? ' de ' + ml + ' ml' : ''} noté (${day}${fmtTime(start)})`, { type: 'bottle', ml, first: undefined });
+    return;
+  }
+  const side = d.querySelector('input[name=side]:checked').value;
   addFeed(side, start, `Tétée sein ${SIDE[side]} ajoutée (${day}${fmtTime(start)})`);
 });
 $('#forgotDlg').addEventListener('click', e => { if (e.target.id === 'forgotDlg') e.target.close(); });
 $('#settings').addEventListener('click', e => { if (e.target.id === 'settings') e.target.close(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); norm(); render(); } });
 setInterval(() => {
-  const last = lastFeed(), el = $('#ago');
+  const last = lastMeal(), el = $('#ago');
   if (el && last) el.textContent = fmtAgo(now() - last.start);
   scheduleReminder();
 }, 30000);

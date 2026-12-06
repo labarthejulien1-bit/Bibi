@@ -135,3 +135,22 @@ dialog form > label { margin-top: 14px; }
 dialog select + label, dialog .range { margin-top: 14px; }
 .range { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
 .range select { flex: 1; min-width: 0; }
+
+/* Biberon */
+:root { --bottle: #3f9bd1; }
+@media (prefers-color-scheme: dark) { :root { --bottle: #5aa9d6; } }
+.bibi {
+  align-self: center; width: 60%; padding: 14px; border-radius: 20px; font-size: 1.15rem; font-weight: 800;
+  background: var(--card); color: var(--bottle); border: 3px solid var(--bottle); box-shadow: var(--shadow);
+  margin-bottom: -12px;
+}
+.bibi:active { transform: scale(.96); }
+.bar.bottle, .dot.bottle { background: var(--bottle); }
+.bar.stack-top { border-radius: 7px 7px 0 0; margin-bottom: -4px; }
+.bar.stack-bottom { border-radius: 0 0 2px 2px; }
+.ml { display: flex; align-items: center; gap: 8px; }
+.ml input {
+  flex: 1; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; min-height: 48px;
+}
+.ml span { color: var(--muted); font-weight: 600; }

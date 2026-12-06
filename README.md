@@ -3,6 +3,7 @@
 PWA ultra simple de suivi d'allaitement :
 
 - **Page Tétée** : deux boutons, sein gauche / sein droit. Un appui note la tétée à l'heure actuelle (annulable quelques secondes). En dessous, le sein à proposer la prochaine fois.
+- **Bibi** : bouton au-dessus des seins pour noter un biberon, maintenant ou passé, avec la quantité en ml (facultatif). Il compte comme un repas pour le rappel.
 - **Tétée oubliée** : bouton « Ajouter une tétée oubliée » pour choisir le sein et l'heure (raccourcis « il y a 15 min … 3 h »).
 - **Rappel** : notification si aucune tétée depuis un délai réglable, différent le jour (3 h par défaut) et la nuit (5 h par défaut, nuit de 22 h à 9 h, plage réglable), via « Modifier ».
 - **Page Semaine** : nombre de tétées par jour sur 7 jours, puis la répartition par sein.
