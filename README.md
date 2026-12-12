@@ -8,6 +8,7 @@ PWA ultra simple de suivi d'allaitement :
 - **Rappel** : notification si aucune tétée depuis un délai réglable, différent le jour (3 h par défaut) et la nuit (5 h par défaut, nuit de 22 h à 9 h, plage réglable), via « Modifier ».
 - **Page Semaine** : nombre de tétées par jour sur 7 jours, puis la répartition par sein.
 - **Page Historique** : chaque journée (aujourd'hui, hier, jours précédents) avec une frise 0 h → 24 h et la liste des heures, l'écart avec le repas précédent, et la suppression d'une saisie.
+- **Page Croissance** : poids et taille saisis à la date du jour ou passée, courbe depuis la naissance sur une semaine, un mois ou un an, avec la bande 3e–97e percentile et la médiane (standards OMS 0–2 ans, fichier `growth.js`).
 
 Fichiers statiques sans dépendance (`index.html`, `app.js`, `styles.css`, `sw.js`). Données stockées sur l'appareil (localStorage), fonctionne hors ligne.
 

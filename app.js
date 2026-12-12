@@ -174,7 +174,7 @@ function viewHistory() {
 
 /* ---------- Rendu & actions ---------- */
 function render() {
-  $('#view').innerHTML = tab === 'home' ? viewHome() : tab === 'stats' ? viewStats() : viewHistory();
+  $('#view').innerHTML = tab === 'home' ? viewHome() : tab === 'stats' ? viewStats() : tab === 'growth' ? viewGrowth() : viewHistory();
   scheduleReminder();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
@@ -297,6 +297,21 @@ const A = {
     addFeed(d.side, now(), `Tétée sein ${SIDE[d.side]} notée à ${fmtTime(now())}`);
   },
   more() { histDays += 7; render(); },
+  gset(d) { G[d.k] = d.v; render(); },
+  gadd: openMeasure,
+  gprofile() { S.baby = { ...(S.baby || {}), sex: null, _edit: true }; render(); },
+  mday(d) {
+    $('#mDate').value = toInput(now() - d.d * DAY).slice(0, 10);
+    document.querySelectorAll('#forgotDlg .chip').forEach(c => c.classList.toggle('on', c.dataset.d === d.d));
+  },
+  gdel(d) {
+    const e = S.events.find(x => x.id === d.id);
+    if (!e || !confirm(`Supprimer la mesure du ${fmtDate(e.start)} ?`)) return;
+    S.events = S.events.filter(x => x.id !== d.id); save(); render();
+    toast(`<span>Mesure supprimée</span><button data-act="restore">Annuler</button>`);
+    A.restore = () => { S.events.push(e); save(); $('#toast').hidden = true; render(); };
+  },
+  gundo(d) { S.events = S.events.filter(x => x.id !== d.id); save(); $('#toast').hidden = true; render(); },
   del(d) {
     const e = S.events.find(x => x.id === d.id);
     if (!e) return;
@@ -326,6 +341,7 @@ $('#settings').addEventListener('close', () => {
 $('#forgotDlg').addEventListener('close', () => {
   const d = $('#forgotDlg');
   if (d.returnValue !== 'ok') return;
+  if (d.dataset.mode === 'measure') return;
   const start = Math.min(now(), new Date($('#fAt').value).getTime());
   if (!start) return;
   const day = dayStart(start) === dayStart() ? '' : new Date(start).toLocaleDateString('fr-FR', { weekday: 'long' }) + ' ';
@@ -336,6 +352,20 @@ $('#forgotDlg').addEventListener('close', () => {
   }
   const side = d.querySelector('input[name=side]:checked').value;
   addFeed(side, start, `Tétée sein ${SIDE[side]} ajoutée (${day}${fmtTime(start)})`);
+});
+// Mesure : on valide avant de fermer pour pouvoir signaler une saisie invalide
+$('#forgotDlg').addEventListener('submit', e => {
+  const d = $('#forgotDlg');
+  if (d.dataset.mode !== 'measure') return;
+  if (!saveMeasure()) { e.preventDefault(); $('#mErr').textContent = 'Saisissez un poids (0,5 à 40 kg) et/ou une taille (25 à 130 cm).'; }
+});
+document.addEventListener('submit', e => {
+  if (e.target.dataset.form !== 'baby') return;
+  e.preventDefault();
+  const sex = e.target.querySelector('input[name=sex]:checked');
+  S.baby = { ...(S.baby || {}), birth: $('#gBirth').value, sex: sex && sex.value };
+  delete S.baby._edit;
+  save(); render();
 });
 $('#forgotDlg').addEventListener('click', e => { if (e.target.id === 'forgotDlg') e.target.close(); });
 $('#settings').addEventListener('click', e => { if (e.target.id === 'settings') e.target.close(); });

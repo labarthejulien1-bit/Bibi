@@ -172,3 +172,38 @@ dialog select + label, dialog .range { margin-top: 14px; }
 .hist small { flex: 1; text-align: right; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .del { width: 36px; height: 36px; border-radius: 50%; color: var(--muted); flex: none; }
 .del:active { background: var(--soft); }
+
+/* Croissance */
+.sub { margin: -6px 4px 12px; }
+.link { color: var(--primary); font-weight: 700; padding: 4px; }
+.fl { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+.in, .ml input[type=text] {
+  width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; min-height: 48px;
+}
+.seg.mini { display: flex; gap: 4px; background: var(--bg); border-radius: 12px; padding: 3px; margin-bottom: 10px; }
+.seg.mini button { flex: 1; padding: 8px 4px; border-radius: 9px; font-weight: 700; font-size: .9rem; color: var(--muted); }
+.seg.mini button.on { background: var(--card); color: var(--primary); box-shadow: var(--shadow); }
+.gchart { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
+.gchart .gl { stroke: var(--line); stroke-width: 1; }
+.gchart .yl, .gchart .xl { fill: var(--muted); font-size: 10px; }
+.gchart .yl { text-anchor: end; }
+.gchart .xl { text-anchor: middle; }
+.gchart .band { fill: var(--right); opacity: .14; }
+.gchart .pl { fill: none; stroke: var(--right); stroke-width: 1.2; opacity: .6; }
+.gchart .md { fill: none; stroke: var(--right); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .7; }
+.gchart .ml { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; }
+.gchart .mp, .dot.mp { fill: var(--primary); background: var(--primary); stroke: var(--card); stroke-width: 2; }
+.gchart .vl { fill: var(--ink); font-size: 11px; font-weight: 700; }
+.legend .sw { display: inline-block; width: 16px; height: 10px; margin-right: 6px; vertical-align: 0; border-radius: 3px; }
+.legend .sw.band { background: color-mix(in srgb, var(--right) 25%, transparent); border: 1px solid var(--right); }
+.legend .sw.md { height: 0; border-top: 2px dashed var(--right); border-radius: 0; }
+.legend { flex-wrap: wrap; row-gap: 4px; }
+.meas li { gap: 8px; }
+.meas li b { width: auto; font-size: .9rem; }
+.meas li small { flex: none; text-align: left; }
+.meas li span { flex: 1; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.gadd { margin: 0 0 14px; }
+.meas .md-d { display: flex; flex-direction: column; flex: none; }
+.meas .md-d small { font-size: .75rem; color: var(--muted); }
+.meas li span { white-space: nowrap; }
