@@ -420,5 +420,29 @@ setInterval(() => {
   scheduleReminder();
 }, 30000);
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+/* Mise à jour automatique : on vérifie s'il existe une nouvelle version à l'ouverture et à chaque retour
+   dans l'app ; dès qu'elle est installée, la page se recharge d'elle-même (sauf fenêtre de saisie ouverte). */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  const reloadNow = () => {
+    if (reloading) return;
+    if (document.querySelector('dialog[open]')) { setTimeout(reloadNow, 5000); return; }
+    reloading = true;
+    try { sessionStorage.setItem('bibi.updated', '1'); } catch (e) { /* stockage indisponible */ }
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadNow(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 30 * MIN);
+  }).catch(() => {});
+  try {
+    if (sessionStorage.getItem('bibi.updated')) {
+      sessionStorage.removeItem('bibi.updated');
+      setTimeout(() => toast('<span>✨ Bibi a été mise à jour</span>'), 300);
+    }
+  } catch (e) { /* stockage indisponible */ }
+}
 render();
