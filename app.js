@@ -152,6 +152,14 @@ function viewHistory() {
     const sum = [nL + nR ? `${nL + nR} tétée${nL + nR > 1 ? 's' : ''} (G ${nL} · D ${nR})` : '', nB ? `${nB} biberon${nB > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'Rien de noté';
     // Frise 0h → 24h
     const dots = list.map(e => `<i class="${e.type === 'bottle' ? 'bottle' : e.first === 'L' ? 'left' : 'right'}" style="left:${((e.start - d) / (end - d) * 100).toFixed(2)}%"></i>`).join('');
+    // Écart moyen : chaque repas du jour comparé au précédent (y compris le dernier de la veille).
+    // Les écarts de plus de 12 h sont ignorés (oubli de saisie probable).
+    const gaps = list.map(e => { const prev = meals[meals.indexOf(e) + 1]; return prev ? e.start - prev.start : 0; })
+      .filter(g => g > 0 && g <= 12 * 3600e3);
+    const avg = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+    const fmtGap = g => g < 3600e3 ? Math.round(g / MIN) + ' min' : fmtH(Math.round(g / MIN) / 60);
+    const gapStat = avg ? `<div class="gapstat"><span>⏱️ Écart moyen entre 2 ${nB ? 'repas' : 'tétées'}</span><b>${fmtGap(avg)}</b>
+      ${gaps.length > 1 ? `<small>de ${fmtGap(Math.min(...gaps))} à ${fmtGap(Math.max(...gaps))}</small>` : ''}</div>` : '';
     const rows = list.map(e => {
       const prev = meals[meals.indexOf(e) + 1];
       const gap = prev ? e.start - prev.start : 0;
@@ -163,6 +171,7 @@ function viewHistory() {
     }).join('');
     html += `<section class="card day">
       <h2>${label(d)}</h2><p class="muted small">${sum}</p>
+      ${gapStat}
       <div class="frise">${dots}<span style="left:25%"></span><span style="left:50%"></span><span style="left:75%"></span></div>
       <div class="frise-l"><small>0h</small><small>6h</small><small>12h</small><small>18h</small><small>24h</small></div>
       ${rows ? `<ul class="hist">${rows}</ul>` : ''}
