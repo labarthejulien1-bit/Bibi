@@ -13,3 +13,7 @@ PWA ultra simple de suivi d'allaitement :
 Fichiers statiques sans dépendance (`index.html`, `app.js`, `styles.css`, `sw.js`). Données stockées sur l'appareil (localStorage), fonctionne hors ligne.
 
 En ligne : https://labarthejulien1-bit.github.io/Bibi/
+
+## Mises à jour
+
+L'app vérifie s'il existe une nouvelle version à l'ouverture, au retour dans l'app et toutes les 30 min, puis se recharge seule (après une saisie en cours) et affiche « Bibi a été mise à jour ». Penser à changer le nom du cache dans `sw.js` à chaque publication.
