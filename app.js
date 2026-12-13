@@ -88,8 +88,14 @@ function viewHome() {
 
 /* ---------- Page 2 : la semaine ---------- */
 function viewStats() {
-  const days = [...Array(7)].map((_, i) => dayStart() - (6 - i) * DAY);
-  const label = d => d === dayStart() ? 'Auj.' : new Date(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+  // weekOff = 0 : les 7 derniers jours ; 1 : les 7 jours d'avant, etc. (midi + dayStart : juste au changement d'heure)
+  const days = [...Array(7)].map((_, i) => dayStart(dayStart() - (6 - i + 7 * weekOff) * DAY + 12 * 3600e3));
+  const label = d => d === dayStart() ? 'Auj.'
+    : new Date(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') + (weekOff ? '<br>' + new Date(d).getDate() : '');
+  const short = d => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const title = weekOff === 0 ? '7 derniers jours' : weekOff === 1 ? 'Semaine précédente' : `Il y a ${weekOff} semaines`;
+  const oldest = S.events.length ? Math.min(...S.events.map(e => e.start)) : now();
+  const canOlder = days[0] > dayStart(oldest);
   const f = feeds(), bt = bottles();
   const rows = days.map(d => {
     const list = f.filter(e => e.start >= d && e.start < d + DAY);
@@ -115,7 +121,12 @@ function viewStats() {
         <div><b>${r.R || ''}</b><i class="bar right" style="height:${h(r.R, maxSide)}%"></i></div>
       </div><small>${label(r.d)}</small></div>`).join('');
 
-  return `<h1>7 derniers jours</h1>
+  return `<div class="weeknav">
+      <button data-act="week" data-d="1" ${canOlder ? '' : 'disabled'} aria-label="Semaine précédente">‹</button>
+      <div><h1>${title}</h1><small>du ${short(days[0])} au ${short(days[6])}</small></div>
+      <button data-act="week" data-d="-1" ${weekOff ? '' : 'disabled'} aria-label="Semaine suivante">›</button>
+    </div>
+    <p class="swipehint muted small">${weekOff ? '<button class="link" data-act="week" data-d="0">Revenir à cette semaine</button>' : 'Glissez le doigt vers la droite pour voir les semaines passées'}</p>
     <section class="card">
       <h2>Tétées${sumB ? ' et biberons' : ''} par jour</h2>
       ${sumB ? `<div class="legend"><span><i class="dot" style="background:var(--primary)"></i>Tétées <b>${week}</b></span><span><i class="dot bottle"></i>Biberons <b>${sumB}</b>${sumMl ? ' · ' + sumMl + ' ml' : ''}</span></div>` : ''}
@@ -129,6 +140,29 @@ function viewStats() {
       ${week ? `<div class="split"><span class="left" style="flex:${sumL || 0.001}">${Math.round(sumL / week * 100)} %</span><span class="right" style="flex:${sumR || 0.001}">${Math.round(sumR / week * 100)} %</span></div>` : ''}
     </section>`;
 }
+
+/* ---------- Navigation de semaine en semaine (boutons et glissement du doigt) ---------- */
+let weekOff = 0;
+function goWeek(delta) {
+  const next = delta === 0 ? 0 : Math.max(0, weekOff + delta);
+  if (next === weekOff) return;
+  const btn = document.querySelector(`.weeknav button[data-d="${delta > 0 ? 1 : -1}"]`);
+  if (delta > 0 && btn && btn.disabled) return;
+  const dir = next > weekOff ? 'from-left' : 'from-right';
+  weekOff = next; render(); scrollTo(0, 0);
+  const v = $('#view'); v.classList.remove('from-left', 'from-right'); void v.offsetWidth; v.classList.add(dir);
+}
+let touch = null;
+$('#view').addEventListener('touchstart', e => {
+  if (tab !== 'stats' || e.touches.length !== 1) return;
+  touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: now() };
+}, { passive: true });
+$('#view').addEventListener('touchend', e => {
+  if (!touch || tab !== 'stats') return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, dt = now() - touch.t;
+  touch = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && dt < 800) goWeek(dx > 0 ? 1 : -1);   // vers la droite = semaine passée
+}, { passive: true });
 
 /* ---------- Page 3 : l'historique ---------- */
 let histDays = 7;
@@ -299,7 +333,8 @@ const A = {
   },
   settings: openSettings,
   async askNotif() { await Notification.requestPermission(); openSettings(); },
-  tab(d) { tab = d.tab; render(); scrollTo(0, 0); },
+  tab(d) { tab = d.tab; weekOff = 0; render(); scrollTo(0, 0); },
+  week(d) { goWeek(+d.d); },
   feed(d) {
     if ((S.settings.dayH || S.settings.nightH) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     if (navigator.vibrate) navigator.vibrate(40);

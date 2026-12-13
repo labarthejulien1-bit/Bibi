@@ -215,3 +215,22 @@ dialog select + label, dialog .range { margin-top: 14px; }
 }
 .gapstat b { font-size: 1.05rem; color: var(--primary); font-variant-numeric: tabular-nums; }
 .gapstat small { flex-basis: 100%; color: var(--muted); font-size: .78rem; }
+
+/* Semaine : navigation */
+.weeknav { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.weeknav > div { flex: 1; text-align: center; }
+.weeknav h1 { margin: 0; }
+.weeknav small { color: var(--muted); font-size: .85rem; }
+.weeknav button {
+  width: 44px; height: 44px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow);
+  font-size: 1.6rem; line-height: 1; color: var(--primary); flex: none;
+}
+.weeknav button:disabled { opacity: .3; box-shadow: none; }
+.swipehint { text-align: center; margin: 0 0 12px; min-height: 1.4em; }
+.col small { text-align: center; line-height: 1.15; }
+#view { touch-action: pan-y; }
+#view.from-left { animation: fromLeft .22s ease-out; }
+#view.from-right { animation: fromRight .22s ease-out; }
+@keyframes fromLeft { from { transform: translateX(-30px); opacity: .3; } }
+@keyframes fromRight { from { transform: translateX(30px); opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { #view.from-left, #view.from-right { animation: none; } }
